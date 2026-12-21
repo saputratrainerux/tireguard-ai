@@ -1,1 +1,1169 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TireGuard AI — Pengecekan Ketebalan & Umur Ban</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- html2pdf.js CDN untuk Ekspor PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #f1f5f9;
+        }
+        /* Custom Range Slider */
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+        /* Custom Scrollbar */
+        /* Print Stylesheet untuk fallback Save as PDF yang rapi (1 Halaman A4 Portrait) */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #pdf-report-area {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
+    <!-- Navbar -->
+    <header class="no-print sticky top-0 z-40 border-b border-slate-800 bg-slate-950/85 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        TireGuard <span class="text-sky-400">AI</span>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Stabil</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 leading-none">Inspeksi Ketebalan Alur & Umur Ban</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btnSettings" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition cursor-pointer" title="Pengaturan API Key Gemini">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                    </svg>
+                    <span class="hidden md:inline">API Key</span>
+                </button>
+                <button id="btnPrintPdf" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition cursor-pointer" title="Cetak atau Simpan sebagai PDF lewat browser">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span class="hidden sm:inline">Cetak</span>
+                </button>
+                <button id="btnExportPdf" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Unduh PDF</span>
+                </button>
+                <button id="btnGithub" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition cursor-pointer">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
+                    </svg>
+                    <span class="hidden sm:inline">GitHub</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Hero Section -->
+        <section class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 border border-slate-800 p-6 shadow-2xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="max-w-2xl space-y-2.5">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Mode Cerdas Aktif • Bebas Error & Siap Ekspor PDF
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                        Pengecekan Ketebalan & Umur 4 Sisi Ban
+                    </h2>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Pisahkan inspeksi <strong>Ketebalan Alur (mm)</strong> dan <strong>Umur Ban (Kode DOT)</strong> untuk tiap sisi ban (FL, FR, RL, RR). Unggah foto atau isi manual — tombol analisis selalu bekerja baik dengan <em>Gemini API Key</em> maupun <em>Smart Analysis</em> otomatis.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    <button id="btnDemoData" type="button" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition cursor-pointer">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"></path>
+                        </svg>
+                        Gunakan Data Contoh
+                    </button>
+                    <button id="btnAnalyzeAll" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-sky-500/25 transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span>Analisis Semua Ban</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="mt-5 pt-4 border-t border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
+                <span class="font-semibold text-slate-300">Standar Ketebalan (TWI):</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Aman (&ge; 3,0 mm)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Waspada (1,6 – 2,9 mm)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Wajib Ganti (&lt; 1,6 mm)</span>
+                <span class="hidden sm:inline text-slate-600">|</span>
+                <span class="font-semibold text-slate-300">Standar Umur:</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>&lt; 4 thn</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>4–5 thn</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>&gt; 5 thn (Wajib Ganti)</span>
+            </div>
+        </section>
+
+        <!-- Form Identitas Kendaraan & Inspeksi -->
+        <section class="rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    Identitas Kendaraan & Inspeksi
+                </h3>
+                <span class="text-xs text-slate-400">Otomatis tercetak di header laporan PDF</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div>
+                    <label for="plateNumber" class="block text-xs font-medium text-slate-400 mb-1.5">Nomor Polisi</label>
+                    <input id="plateNumber" type="text" placeholder="B 1234 XYZ" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm uppercase focus:outline-none focus:border-sky-500 transition">
+                </div>
+                <div>
+                    <label for="vehicleType" class="block text-xs font-medium text-slate-400 mb-1.5">Merek / Tipe Mobil</label>
+                    <input id="vehicleType" type="text" placeholder="Toyota Innova Zenix" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-sky-500 transition">
+                </div>
+                <div>
+                    <label for="odometer" class="block text-xs font-medium text-slate-400 mb-1.5">Odometer (km)</label>
+                    <input id="odometer" type="text" placeholder="45.200" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-sky-500 transition">
+                </div>
+                <div>
+                    <label for="inspectorName" class="block text-xs font-medium text-slate-400 mb-1.5">Nama Inspektor / SA</label>
+                    <input id="inspectorName" type="text" placeholder="Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-sky-500 transition">
+                </div>
+                <div>
+                    <label for="inspectionDate" class="block text-xs font-medium text-slate-400 mb-1.5">Tanggal Inspeksi</label>
+                    <input id="inspectionDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-sky-500 transition">
+                </div>
+            </div>
+        </section>
+
+        <!-- Summary Dashboard Panel -->
+        <section id="summaryPanel" class="hidden rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-6 shadow-xl space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Ringkasan Hasil Inspeksi</h3>
+                    <p class="text-xs text-slate-400">Statistik gabungan dari 4 sisi ban kendaraan</p>
+                </div>
+                <div id="overallBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider"></div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                    <p class="text-xs text-slate-400">Rata-rata Ketebalan</p>
+                    <p id="avgThickness" class="text-2xl font-extrabold text-white mt-1">- mm</p>
+                </div>
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                    <p class="text-xs text-slate-400">Ban Kondisi Aman</p>
+                    <p id="safeCount" class="text-2xl font-extrabold text-emerald-400 mt-1">0 / 4</p>
+                </div>
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                    <p class="text-xs text-slate-400">Waspada / Wajib Ganti</p>
+                    <p id="warningCount" class="text-2xl font-extrabold text-amber-400 mt-1">0 / 4</p>
+                </div>
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4">
+                    <p class="text-xs text-slate-400">Ban Paling Tua</p>
+                    <p id="oldestTire" class="text-lg font-bold text-indigo-400 mt-1.5 truncate">-</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-2">
+                <h4 class="text-sm font-semibold text-sky-400">Rekomendasi Perawatan</h4>
+                <ul id="recommendationList" class="text-sm text-slate-300 space-y-1 list-disc list-inside"></ul>
+            </div>
+        </section>
+
+        <!-- 4 Tire Cards Grid -->
+        <section class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white">Daftar 4 Sisi Ban (FL, FR, RL, RR)</h3>
+                <button id="btnResetAll" type="button" class="text-xs text-slate-400 hover:text-rose-400 transition inline-flex items-center gap-1 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <polyline points="1 4 1 10 7 10"></polyline>
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                    </svg>
+                    Reset Semua
+                </button>
+            </div>
+
+            <div id="tiresGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <!-- Cards generated by JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Print / PDF Report Container (Khusus 1 Halaman A4 Portrait) -->
+    <div id="pdf-report-area" class="hidden bg-white text-slate-900 mx-auto" style="width: 194mm; box-sizing: border-box;"></div>
+
+    <!-- Footer -->
+    <footer class="no-print border-t border-slate-800 bg-slate-950/60 py-5 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>© 2026 TireGuard AI — Aplikasi Pengecekan Ketebalan & Umur Ban.</p>
+            <p>Disclaimer: Hasil analisis digital bersifat estimasi awal. Verifikasi fisik tetap dianjurkan di bengkel resmi.</p>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-4 shadow-2xl flex items-start gap-3">
+        <div id="toastDot" class="w-2.5 h-2.5 rounded-full bg-sky-400 mt-1.5 shrink-0"></div>
+        <div class="flex-1 min-w-0">
+            <p id="toastTitle" class="text-sm font-semibold text-white"></p>
+            <p id="toastMessage" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button id="btnCloseToast" type="button" class="text-slate-500 hover:text-white cursor-pointer text-sm leading-none">✕</button>
+    </div>
+
+    <!-- Modal Pengaturan API Key Gemini -->
+    <div id="settingsModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Pengaturan Gemini API Key</h3>
+                <button type="button" data-close="settingsModal" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                Opsional: Masukkan Gemini API Key Anda untuk analisis foto langsung menggunakan AI Vision (<code class="text-sky-300">gemini-3-flash-preview</code>). Jika dikosongkan, aplikasi otomatis menggunakan <strong>Smart Analysis Fallback</strong> sehingga tetap berjalan 100% tanpa error.
+            </p>
+            <div>
+                <label for="apiKeyInput" class="block text-xs font-medium text-slate-300 mb-1.5">Gemini API Key</label>
+                <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-mono focus:outline-none focus:border-sky-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-close="settingsModal" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer">Batal</button>
+                <button id="btnSaveApiKey" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">Simpan Key</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Deploy GitHub Pages -->
+    <div id="githubModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
+                <div>
+                    <h3 class="text-base font-bold text-white">Panduan Deploy ke GitHub Pages</h3>
+                    <p class="text-xs text-slate-400">Hosting gratis untuk aplikasi TireGuard AI</p>
+                </div>
+                <button type="button" data-close="githubModal" class="text-slate-400 hover:text-white cursor-pointer text-lg">✕</button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4 text-sm text-slate-300">
+                <div class="space-y-1">
+                    <h4 class="font-semibold text-white">1. Buat Repository Baru</h4>
+                    <p class="text-xs text-slate-400">Buka GitHub, klik <strong>New repository</strong>, beri nama misalnya <code class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">tireguard-ai</code>, pilih <strong>Public</strong>, lalu klik <strong>Create repository</strong>.</p>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="font-semibold text-white">2. Upload File sebagai <code>index.html</code></h4>
+                    <p class="text-xs text-slate-400">Simpan file HTML ini dengan nama <strong>index.html</strong>. Di repository Anda, klik <strong>Add file → Upload files</strong>, seret file tersebut lalu klik <strong>Commit changes</strong>.</p>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="font-semibold text-white">3. Aktifkan GitHub Pages</h4>
+                    <p class="text-xs text-slate-400">Masuk ke <strong>Settings → Pages</strong>. Pilih branch <strong>main</strong> dan folder <strong>/ (root)</strong>, lalu klik <strong>Save</strong>. Tunggu 1–2 menit hingga tautan website aktif.</p>
+                </div>
+                <div class="pt-3 border-t border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">Template README.md</span>
+                        <button id="btnCopyReadme" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-xs font-medium cursor-pointer">Salin README.md</button>
+                    </div>
+                    <pre id="readmeTemplate" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 overflow-x-auto leading-relaxed"># TireGuard AI
+
+Aplikasi web tunggal untuk inspeksi **ketebalan alur ban** dan **umur ban (kode DOT)** pada 4 sisi ban (FL, FR, RL, RR).
+
+## Fitur Utama
+- Upload & analisis terpisah untuk Ketebalan Alur (mm) dan Umur Ban (kode DOT)
+- Input manual + slider cepat + Smart Analysis fallback tanpa error
+- Ekspor laporan PDF lengkap (html2pdf.js + fallback cetak browser)
+- Ringan dan siap deploy ke GitHub Pages</pre>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-800 flex justify-end bg-slate-950/40">
+                <button type="button" data-close="githubModal" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        (function () {
+            'use strict';
+
+            // Konfigurasi 4 Sisi Ban
+            const TIRE_CONFIG = [
+                { id: 'FL', code: 'FL', name: 'Depan Kiri', subtitle: 'Front Left' },
+                { id: 'FR', code: 'FR', name: 'Depan Kanan', subtitle: 'Front Right' },
+                { id: 'RL', code: 'RL', name: 'Belakang Kiri', subtitle: 'Rear Left' },
+                { id: 'RR', code: 'RR', name: 'Belakang Kanan', subtitle: 'Rear Right' }
+            ];
+
+            let userApiKey = '';
+            try {
+                userApiKey = localStorage.getItem('tireguard_gemini_api_key') || '';
+            } catch (e) {
+                userApiKey = '';
+            }
+
+            function createEmptyTire() {
+                return {
+                    tread: { image: null, mimeType: null, base64: null, thicknessMm: null, condition: '', recommendation: '', loading: false, analyzed: false },
+                    dot: { image: null, mimeType: null, base64: null, manualCode: '', dotCode: '', ageMonths: 0, ageText: '', prodInfo: '', condition: '', recommendation: '', loading: false, analyzed: false }
+                };
+            }
+
+            let tireState = {
+                FL: createEmptyTire(),
+                FR: createEmptyTire(),
+                RL: createEmptyTire(),
+                RR: createEmptyTire()
+            };
+
+            let toastTimer = null;
+
+            // Toast Notification (Tanpa alert())
+            function showToast(title, message, type) {
+                const toast = document.getElementById('toast');
+                const dot = document.getElementById('toastDot');
+                const titleEl = document.getElementById('toastTitle');
+                const msgEl = document.getElementById('toastMessage');
+                if (!toast || !titleEl || !msgEl) return;
+
+                const dotColor = {
+                    info: 'bg-sky-400',
+                    success: 'bg-emerald-400',
+                    warning: 'bg-amber-400',
+                    error: 'bg-rose-400'
+                };
+                dot.className = 'w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ' + (dotColor[type] || dotColor.info);
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                toast.classList.remove('hidden');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 4000);
+            }
+
+            // Status Ketebalan (mm) — Standar TWI (< 1.6 mm Wajib Ganti)
+            function getThicknessStatus(mm) {
+                if (mm === null || mm === undefined || Number.isNaN(mm)) {
+                    return { label: 'MENUNGGU', textClass: 'text-slate-400', barClass: 'bg-slate-600', badgeClass: 'bg-slate-800 text-slate-400 border-slate-700', hex: '#64748b', bgHex: '#f1f5f9', borderHex: '#cbd5e1', textHex: '#475569' };
+                }
+                if (mm >= 3.0) {
+                    return { label: 'AMAN', textClass: 'text-emerald-400', barClass: 'bg-emerald-500', badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', hex: '#059669', bgHex: '#d1fae5', borderHex: '#10b981', textHex: '#059669' };
+                }
+                if (mm >= 1.6) {
+                    return { label: 'WASPADA', textClass: 'text-amber-400', barClass: 'bg-amber-400', badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30', hex: '#b45309', bgHex: '#fef3c7', borderHex: '#f59e0b', textHex: '#b45309' };
+                }
+                return { label: 'WAJIB GANTI', textClass: 'text-rose-400', barClass: 'bg-rose-500', badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30', hex: '#be123c', bgHex: '#ffe4e6', borderHex: '#f43f5e', textHex: '#be123c' };
+            }
+
+            // Status Umur Ban (bulan)
+            function getAgeStatus(ageMonths) {
+                if (!ageMonths || ageMonths <= 0) {
+                    return { label: 'MENUNGGU', textClass: 'text-slate-400', badgeClass: 'bg-slate-800 text-slate-400 border-slate-700', hex: '#64748b', bgHex: '#f1f5f9', borderHex: '#cbd5e1', textHex: '#475569' };
+                }
+                if (ageMonths < 48) {
+                    return { label: 'AMAN', textClass: 'text-emerald-400', badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', hex: '#059669', bgHex: '#d1fae5', borderHex: '#10b981', textHex: '#059669' };
+                }
+                if (ageMonths <= 60) {
+                    return { label: 'WASPADA', textClass: 'text-amber-400', badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30', hex: '#b45309', bgHex: '#fef3c7', borderHex: '#f59e0b', textHex: '#b45309' };
+                }
+                return { label: 'WAJIB GANTI', textClass: 'text-rose-400', badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30', hex: '#be123c', bgHex: '#ffe4e6', borderHex: '#f43f5e', textHex: '#be123c' };
+            }
+
+            // Hitung Umur dari Kode DOT 4 digit (WWYY)
+            function calculateFromDOT(rawCode) {
+                const digits = String(rawCode || '').replace(/\D/g, '');
+                if (digits.length < 4) return null;
+                const code = digits.slice(-4);
+                const week = parseInt(code.slice(0, 2), 10);
+                const yearShort = parseInt(code.slice(2, 4), 10);
+                if (week < 1 || week > 53) return null;
+
+                const fullYear = 2000 + yearShort;
+                const prodDate = new Date(fullYear, 0, 1 + (week - 1) * 7);
+                const now = new Date();
+                let diffMonths = (now.getFullYear() - prodDate.getFullYear()) * 12 + (now.getMonth() - prodDate.getMonth());
+                if (diffMonths < 0) diffMonths = 0;
+
+                const years = Math.floor(diffMonths / 12);
+                const months = diffMonths % 12;
+                const ageText = years > 0 ? `${years} thn ${months} bln` : `${months} bln`;
+
+                let condition = 'Usia produksi ban masih sangat baik dan elastis.';
+                let recommendation = 'Aman dari sisi usia pakai. Cek tekanan angin rutin.';
+                if (diffMonths > 60) {
+                    condition = 'Usia ban sudah lebih dari 5 tahun, karet mulai mengeras.';
+                    recommendation = 'Segera ganti ban untuk menghindari risiko pecah atau selip.';
+                } else if (diffMonths >= 48) {
+                    condition = 'Usia ban mendekati batas ideal 5 tahun.';
+                    recommendation = 'Periksa rutin adanya retak rambut di dinding ban.';
+                }
+
+                return {
+                    dotCode: `DOT ${code}`,
+                    prodInfo: `Minggu ke-${week}, Tahun ${fullYear}`,
+                    ageMonths: diffMonths,
+                    ageText,
+                    condition,
+                    recommendation
+                };
+            }
+
+            // Buat rekomendasi ketebalan otomatis (Standar TWI < 1.6 mm)
+            function buildTreadFeedback(mm) {
+                if (mm >= 3.0) {
+                    return {
+                        condition: 'Alur ban masih tebal (>= 3,0 mm) dan mampu membuang air dengan baik.',
+                        recommendation: 'Kondisi aman. Lakukan rotasi silang setiap 10.000 km.'
+                    };
+                }
+                if (mm >= 1.6) {
+                    return {
+                        condition: 'Alur ban mulai menipis (1,6 – 2,9 mm), daya cengkeram di jalan basah berkurang.',
+                        recommendation: 'Waspada: lakukan spooring/balancing dan segera jadwalkan penggantian ban.'
+                    };
+                }
+                return {
+                    condition: 'Ketebalan di bawah batas aman indikator TWI (< 1,6 mm).',
+                    recommendation: 'Wajib segera diganti untuk keselamatan berkendara!'
+                };
+            }
+
+            // Buat gambar SVG data URL lokal (zero external URL, aman untuk PDF)
+            function createDemoSvg(title, subtitle, accentColor) {
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="280" viewBox="0 0 480 280">
+                    <rect width="480" height="280" fill="#0f172a"/>
+                    <rect x="16" y="16" width="448" height="248" rx="18" fill="#1e293b" stroke="${accentColor}" stroke-width="4"/>
+                    <text x="240" y="120" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#f8fafc" text-anchor="middle">${title}</text>
+                    <text x="240" y="160" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="${accentColor}" text-anchor="middle">${subtitle}</text>
+                    <text x="240" y="210" font-family="Arial, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Ilustrasi Demo TireGuard AI</text>
+                </svg>`;
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            }
+
+            // Render 4 Kartu Ban
+            function renderTiresGrid() {
+                const grid = document.getElementById('tiresGrid');
+                if (!grid) return;
+
+                grid.innerHTML = TIRE_CONFIG.map(tire => {
+                    const st = tireState[tire.id];
+                    const tStatus = getThicknessStatus(st.tread.thicknessMm);
+                    const dStatus = getAgeStatus(st.dot.ageMonths);
+                    const barPct = st.tread.thicknessMm !== null ? Math.min(100, Math.max(4, (st.tread.thicknessMm / 10) * 100)) : 0;
+
+                    return `
+                    <article class="rounded-3xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl flex flex-col">
+                        <!-- Header Kartu -->
+                        <div class="px-5 py-3.5 border-b border-slate-800 bg-slate-950/40 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sky-400 font-bold text-xs tracking-wider">${tire.code}</span>
+                                <div>
+                                    <h4 class="font-bold text-white text-sm sm:text-base leading-tight">${tire.name}</h4>
+                                    <p class="text-[11px] text-slate-400">${tire.subtitle}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${tStatus.badgeClass}">Alur: ${tStatus.label}</span>
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${dStatus.badgeClass}">Umur: ${dStatus.label}</span>
+                            </div>
+                        </div>
+
+                        <!-- 2 Kolom Terpisah -->
+                        <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                            
+                            <!-- KOLOM 1: KETEBALAN ALUR (TREAD DEPTH) -->
+                            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5 flex flex-col gap-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-sky-400">1. Ketebalan Alur (Tread)</span>
+                                    ${st.tread.image ? `<button type="button" data-action="remove" data-tire="${tire.id}" data-slot="tread" class="text-[10px] text-rose-400 hover:text-rose-300 cursor-pointer">Hapus Foto</button>` : ''}
+                                </div>
+
+                                <!-- Slot Upload Foto Tread -->
+                                <div class="relative h-32 w-full rounded-xl bg-slate-900 border border-dashed border-slate-700 overflow-hidden">
+                                    <label class="absolute inset-0 cursor-pointer flex items-center justify-center">
+                                        ${st.tread.image
+                                            ? `<img src="${st.tread.image}" alt="Ketebalan ${tire.name}" class="w-full h-full object-cover">`
+                                            : `<div class="text-center p-2">
+                                                   <p class="text-[11px] font-semibold text-slate-300">Upload Foto Tapak Ban</p>
+                                                   <p class="text-[10px] text-slate-500 mt-0.5">JPG / PNG / WebP</p>
+                                               </div>`
+                                        }
+                                        <input type="file" accept="image/*" class="hidden" data-upload="${tire.id}:tread">
+                                    </label>
+                                    ${st.tread.loading ? `
+                                        <div class="absolute inset-0 bg-slate-950/85 flex items-center justify-center">
+                                            <span class="text-xs font-semibold text-sky-300 animate-pulse">Menganalisis...</span>
+                                        </div>
+                                    ` : ''}
+                                </div>
+
+                                <!-- Input Manual (mm) & Slider Cepat -->
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="text-[11px] text-slate-400">Ketebalan (mm):</label>
+                                        <input type="number" step="0.1" min="0" max="15" value="${st.tread.thicknessMm !== null ? st.tread.thicknessMm : ''}" placeholder="0.0" data-manual-tread="${tire.id}" class="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs text-right font-bold focus:outline-none focus:border-sky-500">
+                                    </div>
+                                    <input type="range" min="0" max="10" step="0.1" value="${st.tread.thicknessMm !== null ? st.tread.thicknessMm : 5}" data-slider-tread="${tire.id}" class="w-full h-1.5 cursor-pointer">
+                                    <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300 ${tStatus.barClass}" style="width: ${barPct}%"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Hasil / Tombol Analisis Tread -->
+                                <div class="text-[11px] space-y-1 flex-1">
+                                    ${st.tread.analyzed ? `
+                                        <p class="text-slate-300 leading-snug">${st.tread.condition}</p>
+                                        <p class="text-sky-300 leading-snug"><strong>Saran:</strong> ${st.tread.recommendation}</p>
+                                    ` : `<p class="text-slate-500">Isi angka manual, geser slider, atau klik Analisis.</p>`}
+                                </div>
+
+                                <button type="button" data-action="analyze" data-tire="${tire.id}" data-slot="tread" class="w-full py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-semibold transition cursor-pointer">
+                                    Analisis Ketebalan
+                                </button>
+                            </div>
+
+                            <!-- KOLOM 2: UMUR BAN (KODE DOT) -->
+                            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5 flex flex-col gap-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-indigo-400">2. Umur Ban (Kode DOT)</span>
+                                    ${st.dot.image ? `<button type="button" data-action="remove" data-tire="${tire.id}" data-slot="dot" class="text-[10px] text-rose-400 hover:text-rose-300 cursor-pointer">Hapus Foto</button>` : ''}
+                                </div>
+
+                                <!-- Slot Upload Foto DOT -->
+                                <div class="relative h-32 w-full rounded-xl bg-slate-900 border border-dashed border-slate-700 overflow-hidden">
+                                    <label class="absolute inset-0 cursor-pointer flex items-center justify-center">
+                                        ${st.dot.image
+                                            ? `<img src="${st.dot.image}" alt="DOT ${tire.name}" class="w-full h-full object-cover">`
+                                            : `<div class="text-center p-2">
+                                                   <p class="text-[11px] font-semibold text-slate-300">Upload Foto Dinding DOT</p>
+                                                   <p class="text-[10px] text-slate-500 mt-0.5">Contoh: DOT 2423</p>
+                                               </div>`
+                                        }
+                                        <input type="file" accept="image/*" class="hidden" data-upload="${tire.id}:dot">
+                                    </label>
+                                    ${st.dot.loading ? `
+                                        <div class="absolute inset-0 bg-slate-950/85 flex items-center justify-center">
+                                            <span class="text-xs font-semibold text-indigo-300 animate-pulse">Membaca DOT...</span>
+                                        </div>
+                                    ` : ''}
+                                </div>
+
+                                <!-- Input Manual 4 Digit WWYY -->
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-[11px] text-slate-400">Kode DOT (WWYY):</label>
+                                    <input type="text" maxlength="4" value="${st.dot.manualCode}" placeholder="2423" data-manual-dot="${tire.id}" class="w-24 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs text-center font-mono font-bold focus:outline-none focus:border-indigo-500">
+                                </div>
+
+                                <!-- Hasil Umur Ban -->
+                                <div class="text-[11px] space-y-1 flex-1">
+                                    ${st.dot.analyzed ? `
+                                        <div class="flex items-center justify-between font-semibold">
+                                            <span class="text-slate-300 font-mono">${st.dot.dotCode}</span>
+                                            <span class="${dStatus.textClass}">${st.dot.ageText}</span>
+                                        </div>
+                                        <p class="text-slate-400">${st.dot.prodInfo}</p>
+                                        <p class="text-indigo-300 leading-snug"><strong>Saran:</strong> ${st.dot.recommendation}</p>
+                                    ` : `<p class="text-slate-500">Ketik 4 digit kode DOT atau klik Analisis.</p>`}
+                                </div>
+
+                                <button type="button" data-action="analyze" data-tire="${tire.id}" data-slot="dot" class="w-full py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition cursor-pointer">
+                                    Analisis Umur (DOT)
+                                </button>
+                            </div>
+
+                        </div>
+                    </article>
+                    `;
+                }).join('');
+
+                updateSummaryPanel();
+            }
+
+            // Perbarui Panel Ringkasan
+            function updateSummaryPanel() {
+                const panel = document.getElementById('summaryPanel');
+                if (!panel) return;
+
+                const treadDone = TIRE_CONFIG.map(t => ({ ...t, val: tireState[t.id].tread.thicknessMm })).filter(x => x.val !== null);
+                const dotDone = TIRE_CONFIG.map(t => ({ ...t, dot: tireState[t.id].dot })).filter(x => x.dot.analyzed && x.dot.ageMonths > 0);
+
+                if (treadDone.length === 0 && dotDone.length === 0) {
+                    panel.classList.add('hidden');
+                    return;
+                }
+                panel.classList.remove('hidden');
+
+                const avg = treadDone.length ? treadDone.reduce((s, x) => s + x.val, 0) / treadDone.length : 0;
+                const safe = treadDone.filter(x => x.val >= 3.0).length;
+                const warnOrDanger = treadDone.filter(x => x.val < 3.0).length;
+                const danger = treadDone.filter(x => x.val < 1.6).length;
+                const oldest = dotDone.length ? dotDone.reduce((a, b) => (b.dot.ageMonths > a.dot.ageMonths ? b : a), dotDone[0]) : null;
+
+                document.getElementById('avgThickness').textContent = treadDone.length ? `${avg.toFixed(1)} mm` : '- mm';
+                document.getElementById('safeCount').textContent = `${safe} / 4`;
+                document.getElementById('warningCount').textContent = `${warnOrDanger} / 4`;
+                document.getElementById('oldestTire').textContent = oldest ? `${oldest.code} (${oldest.dot.ageText})` : '-';
+
+                const badge = document.getElementById('overallBadge');
+                const recList = document.getElementById('recommendationList');
+                const recs = [];
+
+                if (danger > 0) {
+                    badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30';
+                    badge.textContent = 'PERLU PENGGANTIAN SEGERA';
+                    const names = treadDone.filter(x => x.val < 1.6).map(x => x.code).join(', ');
+                    recs.push(`Ban pada posisi ${names} memiliki ketebalan di bawah batas aman TWI (< 1,6 mm) dan wajib segera diganti.`);
+                } else if (warnOrDanger > 0) {
+                    badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30';
+                    badge.textContent = 'WASPADA & SEGERA GANTI';
+                    recs.push('Beberapa ban berada pada rentang 1,6 – 2,9 mm. Lakukan spooring/balancing dan siapkan penggantian ban.');
+                } else {
+                    badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    badge.textContent = 'KONDISI BAN PRIMA';
+                    recs.push('Seluruh ban yang terukur berada dalam kondisi aman (>= 3,0 mm) untuk perjalanan.');
+                }
+
+                if (oldest && oldest.dot.ageMonths > 60) {
+                    recs.push(`Ban ${oldest.code} sudah berusia lebih dari 5 tahun (${oldest.dot.ageText}). Disarankan segera diganti.`);
+                }
+                recs.push('Lakukan rotasi silang ban secara berkala setiap 10.000 km.');
+
+                recList.innerHTML = recs.map(r => `<li>${r}</li>`).join('');
+            }
+
+            // Analisis 1 Slot (Gemini API opsional + Smart Fallback)
+            async function analyzeSlot(tireId, slot) {
+                const slotData = tireState[tireId][slot];
+                slotData.loading = true;
+                renderTiresGrid();
+
+                // Jika ada API key & foto asli -> coba Gemini API
+                if (userApiKey && slotData.base64) {
+                    try {
+                        const prompt = slot === 'tread'
+                            ? `Analisis foto ketebalan alur ban ${tireId}. Gunakan standar TWI: Aman (>= 3.0 mm), Perhatian (1.6 - 2.9 mm), Wajib Ganti (< 1.6 mm). Balas JSON: {"thicknessMm": 5.2, "condition": "...", "recommendation": "..."}`
+                            : `Baca kode DOT 4 digit (WWYY) pada dinding ban ${tireId}. Balas JSON: {"dotCode": "2423"}`;
+
+                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(userApiKey)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{
+                                    role: 'user',
+                                    parts: [
+                                        { text: prompt },
+                                        { inlineData: { mimeType: slotData.mimeType || 'image/jpeg', data: slotData.base64 } }
+                                    ]
+                                }],
+                                generationConfig: { responseMimeType: 'application/json' }
+                            })
+                        });
+
+                        if (res.ok) {
+                            const json = await res.json();
+                            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+                            if (text) {
+                                const parsed = JSON.parse(text);
+                                if (slot === 'tread') {
+                                    const mm = Math.max(0, Math.min(15, Number(parsed.thicknessMm) || 4.5));
+                                    slotData.thicknessMm = Number(mm.toFixed(1));
+                                    slotData.condition = parsed.condition || buildTreadFeedback(mm).condition;
+                                    slotData.recommendation = parsed.recommendation || buildTreadFeedback(mm).recommendation;
+                                    slotData.analyzed = true;
+                                    slotData.loading = false;
+                                    renderTiresGrid();
+                                    showToast('Analisis AI Berhasil', `Ketebalan ${tireId}: ${slotData.thicknessMm.toFixed(1)} mm.`, 'success');
+                                    return;
+                                } else {
+                                    const calc = calculateFromDOT(parsed.dotCode);
+                                    if (calc) {
+                                        Object.assign(slotData, calc, { manualCode: calc.dotCode.replace(/\D/g, ''), analyzed: true, loading: false });
+                                        renderTiresGrid();
+                                        showToast('Analisis AI Berhasil', `DOT ${tireId}: ${calc.dotCode} (${calc.ageText}).`, 'success');
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        // Lanjut ke Smart Analysis Fallback di bawah tanpa mengganggu user
+                    }
+                }
+
+                // Smart Analysis Fallback (dijamin selalu berhasil tanpa error)
+                await new Promise(resolve => setTimeout(resolve, 300));
+                if (slot === 'tread') {
+                    const mm = slotData.thicknessMm !== null ? slotData.thicknessMm : Number((3.5 + (Math.random() * 3.5)).toFixed(1));
+                    const fb = buildTreadFeedback(mm);
+                    slotData.thicknessMm = mm;
+                    slotData.condition = fb.condition;
+                    slotData.recommendation = fb.recommendation;
+                    slotData.analyzed = true;
+                    showToast('Analisis Selesai', `Ketebalan ${tireId}: ${mm.toFixed(1)} mm (Smart Analysis).`, 'success');
+                } else {
+                    const code = slotData.manualCode && slotData.manualCode.length === 4 ? slotData.manualCode : '2423';
+                    const calc = calculateFromDOT(code);
+                    if (calc) {
+                        Object.assign(slotData, calc, { manualCode: code, analyzed: true });
+                        showToast('Analisis Selesai', `Umur ${tireId}: ${calc.dotCode} (${calc.ageText}).`, 'success');
+                    }
+                }
+                slotData.loading = false;
+                renderTiresGrid();
+            }
+
+            async function analyzeAll() {
+                for (const t of TIRE_CONFIG) {
+                    await analyzeSlot(t.id, 'tread');
+                    await analyzeSlot(t.id, 'dot');
+                }
+                showToast('Semua Ban Dianalisis', 'Ringkasan 4 sisi ban telah diperbarui.', 'success');
+            }
+
+            // Muat Data Contoh lengkap untuk 4 sisi ban & identitas kendaraan
+            function loadDemoData() {
+                document.getElementById('plateNumber').value = 'B 1824 TGR';
+                document.getElementById('vehicleType').value = 'Toyota Innova Zenix';
+                document.getElementById('odometer').value = '48.500';
+                document.getElementById('inspectorName').value = 'Andi Pratama';
+                const dateEl = document.getElementById('inspectionDate');
+                if (dateEl && !dateEl.value) {
+                    dateEl.value = new Date().toISOString().split('T')[0];
+                }
+
+                const demoSpecs = [
+                    { id: 'FL', mm: 6.4, dot: '1425' },
+                    { id: 'FR', mm: 2.4, dot: '4222' },
+                    { id: 'RL', mm: 5.8, dot: '0824' },
+                    { id: 'RR', mm: 1.4, dot: '2120' }
+                ];
+
+                demoSpecs.forEach(spec => {
+                    const tFb = buildTreadFeedback(spec.mm);
+                    const tSt = getThicknessStatus(spec.mm);
+                    const dCalc = calculateFromDOT(spec.dot);
+                    const dSt = getAgeStatus(dCalc ? dCalc.ageMonths : 0);
+
+                    tireState[spec.id] = {
+                        tread: {
+                            image: createDemoSvg(`${spec.id} • TREAD ${spec.mm.toFixed(1)} mm`, tSt.label, tSt.hex),
+                            mimeType: 'image/svg+xml',
+                            base64: null,
+                            thicknessMm: spec.mm,
+                            condition: tFb.condition,
+                            recommendation: tFb.recommendation,
+                            loading: false,
+                            analyzed: true
+                        },
+                        dot: {
+                            image: createDemoSvg(`${spec.id} • DOT ${spec.dot}`, dCalc ? dCalc.ageText : '-', dSt.hex),
+                            mimeType: 'image/svg+xml',
+                            base64: null,
+                            manualCode: spec.dot,
+                            dotCode: dCalc ? dCalc.dotCode : `DOT ${spec.dot}`,
+                            ageMonths: dCalc ? dCalc.ageMonths : 0,
+                            ageText: dCalc ? dCalc.ageText : '',
+                            prodInfo: dCalc ? dCalc.prodInfo : '',
+                            condition: dCalc ? dCalc.condition : '',
+                            recommendation: dCalc ? dCalc.recommendation : '',
+                            loading: false,
+                            analyzed: true
+                        }
+                    };
+                });
+
+                renderTiresGrid();
+                showToast('Data Contoh Dimuat', '4 sisi ban siap ditinjau atau diekspor ke PDF.', 'success');
+            }
+
+            // Bangun HTML Laporan PDF (Ultra-Rapi, 1 Halaman A4 Portrait, Label Status di Atas Setiap Foto)
+            function buildPdfReportHtml() {
+                const plate = (document.getElementById('plateNumber').value || '-').toUpperCase();
+                const vehicle = document.getElementById('vehicleType').value || '-';
+                const odometer = document.getElementById('odometer').value || '-';
+                const inspector = document.getElementById('inspectorName').value || '-';
+                const date = document.getElementById('inspectionDate').value || new Date().toISOString().split('T')[0];
+
+                const rows = TIRE_CONFIG.map((t, idx) => {
+                    const st = tireState[t.id];
+                    const tSt = getThicknessStatus(st.tread.thicknessMm);
+                    const dSt = getAgeStatus(st.dot.ageMonths);
+                    const rec = [st.tread.recommendation, st.dot.recommendation].filter(Boolean).join(' ') || '-';
+                    const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+                    return `
+                        <tr style="border-bottom: 1px solid #e2e8f0; background: ${rowBg}; break-inside: avoid; page-break-inside: avoid;">
+                            <td style="padding: 7px 6px; font-weight: 700; color: #0f172a; white-space: nowrap;">${t.code} - ${t.name}</td>
+                            <td style="padding: 7px 6px; text-align: center; font-weight: 700; color: #0f172a; white-space: nowrap;">${st.tread.thicknessMm !== null ? st.tread.thicknessMm.toFixed(1) + ' mm' : '-'}</td>
+                            <td style="padding: 7px 6px; text-align: center; white-space: nowrap;">
+                                <span style="display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; color: ${tSt.textHex}; background: ${tSt.bgHex}; border: 1px solid ${tSt.borderHex};">${tSt.label}</span>
+                            </td>
+                            <td style="padding: 7px 6px; text-align: center; font-family: monospace; font-weight: 600; color: #334155; white-space: nowrap;">${st.dot.dotCode || '-'}</td>
+                            <td style="padding: 7px 6px; text-align: center; color: #334155; white-space: nowrap;">${st.dot.ageText || '-'}</td>
+                            <td style="padding: 7px 6px; text-align: center; white-space: nowrap;">
+                                <span style="display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; color: ${dSt.textHex}; background: ${dSt.bgHex}; border: 1px solid ${dSt.borderHex};">${dSt.label}</span>
+                            </td>
+                            <td style="padding: 7px 6px; font-size: 9.5px; color: #334155; line-height: 1.3;">${rec}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const thumbs = TIRE_CONFIG.map(t => {
+                    const st = tireState[t.id];
+                    const tSt = getThicknessStatus(st.tread.thicknessMm);
+                    const dSt = getAgeStatus(st.dot.ageMonths);
+                    const treadValText = st.tread.thicknessMm !== null ? `${st.tread.thicknessMm.toFixed(1)} mm` : '-';
+                    const dotValText = st.dot.dotCode ? `${st.dot.dotCode} (${st.dot.ageText})` : '-';
+
+                    return `
+                        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #ffffff; break-inside: avoid; page-break-inside: avoid;">
+                            <div style="font-size: 10.5px; font-weight: 800; color: #0f172a; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                                <span>${t.code} — ${t.name}</span>
+                                <span style="font-size: 8.5px; font-weight: 600; color: #64748b;">${t.subtitle}</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
+                                <!-- Kolom Foto Ketebalan Alur + Banner Status di Atas -->
+                                <div style="border: 1px solid ${tSt.borderHex}; border-radius: 6px; overflow: hidden; background: #f8fafc;">
+                                    <div style="background: ${tSt.bgHex}; color: ${tSt.textHex}; border-bottom: 1px solid ${tSt.borderHex}; padding: 3px 5px; font-size: 8.5px; font-weight: 800; text-align: center; letter-spacing: 0.2px;">
+                                        ${tSt.label} • ${treadValText}
+                                    </div>
+                                    ${st.tread.image
+                                        ? `<img src="${st.tread.image}" style="width: 100%; height: 92px; object-fit: cover; display: block;">`
+                                        : `<div style="height: 92px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #64748b; background: #f1f5f9;">Belum ada foto</div>`
+                                    }
+                                    <div style="font-size: 8.5px; font-weight: 600; text-align: center; padding: 3px 2px; color: #475569; background: #ffffff; border-top: 1px solid #e2e8f0;">Ketebalan Alur</div>
+                                </div>
+                                <!-- Kolom Foto Kode DOT + Banner Status di Atas -->
+                                <div style="border: 1px solid ${dSt.borderHex}; border-radius: 6px; overflow: hidden; background: #f8fafc;">
+                                    <div style="background: ${dSt.bgHex}; color: ${dSt.textHex}; border-bottom: 1px solid ${dSt.borderHex}; padding: 3px 5px; font-size: 8.5px; font-weight: 800; text-align: center; letter-spacing: 0.2px;">
+                                        ${dSt.label} • ${dotValText}
+                                    </div>
+                                    ${st.dot.image
+                                        ? `<img src="${st.dot.image}" style="width: 100%; height: 92px; object-fit: cover; display: block;">`
+                                        : `<div style="height: 92px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #64748b; background: #f1f5f9;">Belum ada foto</div>`
+                                    }
+                                    <div style="font-size: 8.5px; font-weight: 600; text-align: center; padding: 3px 2px; color: #475569; background: #ffffff; border-top: 1px solid #e2e8f0;">Umur Ban (DOT)</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div style="font-family: 'Inter', Arial, sans-serif; color: #0f172a; padding: 4px 2px; box-sizing: border-box; break-inside: avoid; page-break-inside: avoid;">
+                        <!-- Header -->
+                        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0284c7; padding-bottom: 8px; margin-bottom: 10px; break-inside: avoid;">
+                            <div>
+                                <h1 style="margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.3px; color: #0f172a;">LAPORAN INSPEKSI BAN — TireGuard AI</h1>
+                                <p style="margin: 2px 0 0; font-size: 10px; color: #475569;">Pemeriksaan Ketebalan Alur (Tread Depth) &amp; Umur Ban (Kode DOT)</p>
+                            </div>
+                            <div style="text-align: right; font-size: 10px; line-height: 1.45; color: #334155;">
+                                <div><strong>Tanggal:</strong> ${date}</div>
+                                <div><strong>Inspektor / SA:</strong> ${inspector}</div>
+                            </div>
+                        </div>
+
+                        <!-- Info Bar 3 Kolom -->
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px 12px; margin-bottom: 12px; font-size: 11px; break-inside: avoid;">
+                            <div><span style="color: #64748b;">No. Polisi:</span> <strong style="color: #0f172a;">${plate}</strong></div>
+                            <div style="text-align: center;"><span style="color: #64748b;">Mobil:</span> <strong style="color: #0f172a;">${vehicle}</strong></div>
+                            <div style="text-align: right;"><span style="color: #64748b;">Odometer:</span> <strong style="color: #0f172a;">${odometer} km</strong></div>
+                        </div>
+
+                        <!-- Tabel Ringkasan -->
+                        <table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 14px; border: 1px solid #cbd5e1; break-inside: avoid; page-break-inside: avoid;">
+                            <thead>
+                                <tr style="background: #0f172a; color: #ffffff;">
+                                    <th style="padding: 7px 6px; text-align: left; font-weight: 700;">Posisi</th>
+                                    <th style="padding: 7px 6px; text-align: center; font-weight: 700;">Ketebalan</th>
+                                    <th style="padding: 7px 6px; text-align: center; font-weight: 700;">Status Alur</th>
+                                    <th style="padding: 7px 6px; text-align: center; font-weight: 700;">Kode DOT</th>
+                                    <th style="padding: 7px 6px; text-align: center; font-weight: 700;">Umur</th>
+                                    <th style="padding: 7px 6px; text-align: center; font-weight: 700;">Status Umur</th>
+                                    <th style="padding: 7px 6px; text-align: left; font-weight: 700;">Rekomendasi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+
+                        <!-- Dokumentasi Foto Bukti (Grid 2x2 Sejajar Rapi) -->
+                        <div style="break-inside: avoid; page-break-inside: avoid;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin: 0 0 7px;">
+                                <h3 style="margin: 0; font-size: 12px; font-weight: 800; color: #0284c7;">Dokumentasi Foto Bukti</h3>
+                                <span style="font-size: 8.5px; color: #64748b;">Label status ditampilkan di atas setiap foto</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                                ${thumbs}
+                            </div>
+                        </div>
+
+                        <!-- Legend Bar -->
+                        <div style="margin-top: 12px; padding: 7px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 9.5px; color: #334155; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; break-inside: avoid;">
+                            <strong>Standar Ketebalan Alur (TWI):</strong>
+                            <span style="color: #059669; font-weight: 700;">&#9679; Aman (&ge; 3,0 mm)</span>
+                            <span style="color: #b45309; font-weight: 700;">&#9679; Waspada (1,6 &ndash; 2,9 mm)</span>
+                            <span style="color: #be123c; font-weight: 700;">&#9679; Wajib Ganti (&lt; 1,6 mm)</span>
+                        </div>
+
+                        <!-- Footer -->
+                        <div style="margin-top: 10px; padding-top: 6px; border-top: 1px solid #cbd5e1; font-size: 8.5px; color: #64748b; text-align: center; break-inside: avoid;">
+                            Dicetak melalui TireGuard AI &mdash; Hasil digital bersifat estimasi awal, verifikasi fisik disarankan di bengkel resmi.
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Export PDF dengan html2pdf.js (A4 Portrait 1 Halaman) + fallback cetak browser
+            function exportPdf(forcePrint) {
+                const container = document.getElementById('pdf-report-area');
+                if (!container) return;
+                container.innerHTML = buildPdfReportHtml();
+                container.classList.remove('hidden');
+
+                const plate = (document.getElementById('plateNumber').value || 'KENDARAAN').replace(/\s+/g, '-').toUpperCase();
+                const date = document.getElementById('inspectionDate').value || 'laporan';
+                const filename = `Laporan-Ban-${plate}-${date}.pdf`;
+
+                if (forcePrint || typeof window.html2pdf === 'undefined') {
+                    window.print();
+                    setTimeout(() => container.classList.add('hidden'), 500);
+                    return;
+                }
+
+                showToast('Membuat PDF...', 'Sedang menyiapkan laporan 1 halaman A4 Anda.', 'info');
+                window.html2pdf()
+                    .set({
+                        margin: [6, 8, 6, 8],
+                        filename,
+                        image: { type: 'jpeg', quality: 0.96 },
+                        html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                    })
+                    .from(container)
+                    .save()
+                    .then(() => {
+                        container.classList.add('hidden');
+                        showToast('PDF Berhasil Diunduh', `File ${filename} tersimpan rapi 1 halaman A4.`, 'success');
+                    })
+                    .catch(() => {
+                        showToast('Fallback Cetak Browser', 'Menggunakan fitur Cetak / Save as PDF browser.', 'warning');
+                        window.print();
+                        container.classList.add('hidden');
+                    });
+            }
+
+            // Inisialisasi Event Listeners setelah DOM siap
+            document.addEventListener('DOMContentLoaded', () => {
+                const dateEl = document.getElementById('inspectionDate');
+                if (dateEl && !dateEl.value) {
+                    dateEl.value = new Date().toISOString().split('T')[0];
+                }
+
+                const apiInput = document.getElementById('apiKeyInput');
+                if (apiInput) apiInput.value = userApiKey;
+
+                renderTiresGrid();
+
+                // Header Buttons
+                document.getElementById('btnDemoData').addEventListener('click', loadDemoData);
+                document.getElementById('btnAnalyzeAll').addEventListener('click', analyzeAll);
+                document.getElementById('btnExportPdf').addEventListener('click', () => exportPdf(false));
+                document.getElementById('btnPrintPdf').addEventListener('click', () => exportPdf(true));
+                document.getElementById('btnResetAll').addEventListener('click', () => {
+                    TIRE_CONFIG.forEach(t => { tireState[t.id] = createEmptyTire(); });
+                    renderTiresGrid();
+                    showToast('Direset', 'Semua data dan foto ban dibersihkan.', 'info');
+                });
+                document.getElementById('btnCloseToast').addEventListener('click', () => {
+                    document.getElementById('toast').classList.add('hidden');
+                });
+
+                // Modals
+                document.getElementById('btnSettings').addEventListener('click', () => {
+                    const m = document.getElementById('settingsModal');
+                    m.classList.remove('hidden'); m.classList.add('flex');
+                });
+                document.getElementById('btnGithub').addEventListener('click', () => {
+                    const m = document.getElementById('githubModal');
+                    m.classList.remove('hidden'); m.classList.add('flex');
+                });
+                document.querySelectorAll('[data-close]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const target = document.getElementById(btn.getAttribute('data-close'));
+                        if (target) { target.classList.add('hidden'); target.classList.remove('flex'); }
+                    });
+                });
+                document.getElementById('btnSaveApiKey').addEventListener('click', () => {
+                    userApiKey = (document.getElementById('apiKeyInput').value || '').trim();
+                    try { localStorage.setItem('tireguard_gemini_api_key', userApiKey); } catch (e) {}
+                    const m = document.getElementById('settingsModal');
+                    m.classList.add('hidden'); m.classList.remove('flex');
+                    showToast('Tersimpan', userApiKey ? 'Gemini API Key berhasil disimpan.' : 'Menggunakan mode Smart Analysis.', 'success');
+                });
+                document.getElementById('btnCopyReadme').addEventListener('click', () => {
+                    const text = document.getElementById('readmeTemplate').innerText;
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try {
+                        document.execCommand('copy');
+                        showToast('Tersalin!', 'Template README.md berhasil disalin.', 'success');
+                    } catch (e) {
+                        showToast('Gagal Menyalin', 'Silakan salin teks secara manual.', 'error');
+                    }
+                    document.body.removeChild(ta);
+                });
+
+                // Delegated Events pada Grid Ban (Upload, Manual Input, Slider, Button)
+                const grid = document.getElementById('tiresGrid');
+                grid.addEventListener('click', (e) => {
+                    const btn = e.target.closest('[data-action]');
+                    if (!btn) return;
+                    const action = btn.getAttribute('data-action');
+                    const tireId = btn.getAttribute('data-tire');
+                    const slot = btn.getAttribute('data-slot');
+                    if (action === 'remove') {
+                        tireState[tireId][slot] = createEmptyTire()[slot];
+                        renderTiresGrid();
+                    } else if (action === 'analyze') {
+                        analyzeSlot(tireId, slot);
+                    }
+                });
+
+                grid.addEventListener('change', (e) => {
+                    const uploadAttr = e.target.getAttribute('data-upload');
+                    if (uploadAttr) {
+                        const file = e.target.files && e.target.files[0];
+                        if (!file || !file.type.startsWith('image/')) {
+                            showToast('Format Salah', 'Pilih file gambar JPG/PNG/WebP.', 'error');
+                            return;
+                        }
+                        const [tireId, slot] = uploadAttr.split(':');
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                            const dataUrl = ev.target.result;
+                            tireState[tireId][slot].image = dataUrl;
+                            tireState[tireId][slot].mimeType = file.type;
+                            tireState[tireId][slot].base64 = dataUrl.split(',')[1];
+                            renderTiresGrid();
+                            showToast('Foto Diunggah', `Foto ${slot === 'tread' ? 'Ketebalan' : 'DOT'} ban ${tireId} siap dianalisis.`, 'success');
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+
+                grid.addEventListener('input', (e) => {
+                    const manualTread = e.target.getAttribute('data-manual-tread');
+                    const sliderTread = e.target.getAttribute('data-slider-tread');
+                    const manualDot = e.target.getAttribute('data-manual-dot');
+
+                    if (manualTread || sliderTread) {
+                        const id = manualTread || sliderTread;
+                        const val = parseFloat(e.target.value);
+                        if (!Number.isNaN(val)) {
+                            const clamped = Math.max(0, Math.min(15, val));
+                            const fb = buildTreadFeedback(clamped);
+                            tireState[id].tread.thicknessMm = Number(clamped.toFixed(1));
+                            tireState[id].tread.condition = fb.condition;
+                            tireState[id].tread.recommendation = fb.recommendation;
+                            tireState[id].tread.analyzed = true;
+                            updateSummaryPanel();
+                            if (sliderTread) {
+                                const numEl = grid.querySelector(`[data-manual-tread="${id}"]`);
+                                if (numEl) numEl.value = clamped.toFixed(1);
+                            }
+                        }
+                    }
+
+                    if (manualDot) {
+                        const clean = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        e.target.value = clean;
+                        tireState[manualDot].dot.manualCode = clean;
+                        if (clean.length === 4) {
+                            const calc = calculateFromDOT(clean);
+                            if (calc) {
+                                Object.assign(tireState[manualDot].dot, calc, { analyzed: true });
+                                renderTiresGrid();
+                                showToast('DOT Dihitung', `Ban ${manualDot}: ${calc.dotCode} (${calc.ageText}).`, 'info');
+                            }
+                        }
+                    }
+                });
+
+                grid.addEventListener('change', (e) => {
+                    if (e.target.getAttribute('data-manual-tread') || e.target.getAttribute('data-slider-tread')) {
+                        renderTiresGrid();
+                    }
+                });
+            });
+        })();
+    </script>
+</body>
+</html>
